@@ -85,7 +85,7 @@ test.describe('Org Admin Modules @orgadmin', () => {
     await expect(usersReport).toBeVisible();
     await usersReport.click();
     await page.waitForTimeout(500);
-    expect(page.url()).not.toBe('http://192.168.1.14/reports');
+    expect(page.url()).not.toBe('http://192.168.1.8/reports');
   });
 
   // ============================================================

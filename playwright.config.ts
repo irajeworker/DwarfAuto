@@ -9,7 +9,7 @@ export default defineConfig({
   outputDir: './test-results',
 
   use: {
-    baseURL: process.env.BASE_URL || 'http://192.168.1.14',
+    baseURL: process.env.BASE_URL || 'http://192.168.1.8',
     headless: false,
     screenshot: 'on',
     video: 'on',

@@ -27,9 +27,26 @@ export class LoginPage {
     if (await nativeSelect.count() > 0) {
       await nativeSelect.first().selectOption({ label: domain });
     } else {
-      const trigger = this.page.locator('text=/^(test-domain|dwarf\\.local)/').first();
-      await trigger.click();
-      await this.page.getByText(domain, { exact: true }).click();
+      // 🛡️ FIX: Find the dropdown trigger (the visible element that shows current domain)
+      // The trigger is usually a button or div that displays the current domain name
+      const trigger = this.page.locator('.dwarf-select-trigger, [class*="select-trigger"], [class*="dropdown-trigger"]').first();
+      const triggerVisible = await trigger.isVisible({ timeout: 3000 }).catch(() => false);
+      
+      if (triggerVisible) {
+        // Click the trigger to open dropdown
+        await trigger.click();
+        await this.page.waitForTimeout(500);
+      } else {
+        // Fallback: try clicking any element that shows the domain name
+        const domainDisplay = this.page.getByText(domain, { exact: true }).first();
+        await domainDisplay.click();
+        await this.page.waitForTimeout(500);
+      }
+
+      // Now wait for the dropdown option to become visible
+      const domainOption = this.page.getByText(domain, { exact: true }).first();
+      await expect(domainOption).toBeVisible({ timeout: 5000 });
+      await domainOption.click();
     }
 
     await this.getStartedBtn.click();
