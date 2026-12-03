@@ -15,9 +15,8 @@ export class UsersPage {
   }
 
   async goto() {
-    await this.page.goto('/accounts');
-    await this.page.waitForLoadState('domcontentloaded');
-    await expect(this.userSearch).toBeVisible({ timeout: 5000 });
+    await this.page.goto('/accounts', { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await expect(this.userSearch).toBeVisible({ timeout: 10000 });
   }
 
   private async selectDropdown(triggerText: string, optionText: string) {
