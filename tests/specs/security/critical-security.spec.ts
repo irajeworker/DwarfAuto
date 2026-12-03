@@ -322,52 +322,47 @@ test.describe('Critical Security Tests @superadmin', () => {
       await page.goto('/accounts', { waitUntil: 'domcontentloaded' });
       await expect(page.getByText('Summary of Users')).toBeVisible({ timeout: 10000 });
 
-      const userRow = page.getByText('dwarfsusr').first();
-      const menuBtn = userRow.locator('xpath=following::button[1]');
-      await menuBtn.click();
+      // Search for dwarfsusr
+      const search = page.locator('input[placeholder*="Search users"]').first();
+      await search.fill('dwarfsusr');
+      await page.waitForTimeout(500);
+
+      // Open 3-dot menu
+      const actions = page.getByRole('button', { name: /Actions for dwarfsusr/i }).first();
+      await actions.click({ force: true });
+      await page.waitForTimeout(500);
+
+      // Edit is a menu item (div), not a button
+      const edit = page.getByText(/^edit$/i).first();
+      await expect(edit).toBeVisible({ timeout: 3000 });
+      await edit.click({ force: true });
       await page.waitForTimeout(800);
 
-      const editBtn = page.getByRole('button', { name: /edit/i }).first();
-      await editBtn.click();
-      await page.waitForTimeout(800);
+      const modal = page.locator('.ufm-overlay').first();
+      await expect(modal).toBeVisible({ timeout: 5000 });
 
-      // 🛡️ FIX: try multiple selectors for role dropdown
-      const roleDropdown = page.getByLabel(/role/i).first();
-      const roleSelect = page.locator('select').first();
-      const roleButton = page.getByRole('button', { name: /super admin|org admin/i }).first();
+      // 🛡️ SECURITY CHECK: Role field should be DISABLED for self-edit
+      const roleTrigger = modal.locator('.dwarf-select-trigger').first();
+      const ariaDisabled = await roleTrigger.getAttribute('aria-disabled');
+      const opacity = await roleTrigger.evaluate(el => window.getComputedStyle(el).opacity);
 
-      const labelVisible = await roleDropdown.isVisible().catch(() => false);
-      const selectVisible = await roleSelect.isVisible().catch(() => false);
-      const buttonVisible = await roleButton.isVisible().catch(() => false);
+      console.log('[USR-038] Role trigger aria-disabled:', ariaDisabled);
+      console.log('[USR-038] Role trigger opacity:', opacity);
 
-      if (!labelVisible && !selectVisible && !buttonVisible) {
-        console.log('[USR-038] Role control not found — skipping');
-        return;
-      }
+      // ✅ PASS: Role field is disabled
+      expect(ariaDisabled).toBe('true');
+      expect(parseFloat(opacity)).toBeLessThan(1);
 
-      if (selectVisible) {
-        await roleSelect.selectOption({ label: 'Org Admin' });
-      } else if (labelVisible) {
-        await roleDropdown.click();
-        await page.waitForTimeout(300);
-        await page.getByText('Org Admin', { exact: true }).click();
-      } else {
-        await roleButton.click();
-        await page.waitForTimeout(300);
-        await page.getByText('Org Admin', { exact: true }).click();
-      }
+      // Verify dropdown options are hidden
+      const orgAdminOpt = page.locator('.dwarf-select-item').filter({ hasText: 'Org Admin' }).first();
+      const optVisible = await orgAdminOpt.isVisible().catch(() => false);
+      console.log('[USR-038] Org Admin option visible:', optVisible);
+      expect(optVisible).toBe(false);
 
-      await page.waitForTimeout(300);
-      const saveBtn = page.getByRole('button', { name: /^save$/i }).first();
-      await saveBtn.click();
-      await page.waitForTimeout(1000);
-
-      const body = await page.locator('body').innerText();
-      const hasError = /cannot demote|last super admin/i.test(body);
-      console.log('[USR-038] hasError:', hasError);
+      await page.keyboard.press('Escape');
     });
-  });
 
+  });
   // ============================================================
   // URL CLEANLINESS
   // ============================================================
