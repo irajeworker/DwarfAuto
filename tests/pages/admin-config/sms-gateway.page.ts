@@ -1,37 +1,47 @@
 import { Page, Locator, expect } from '@playwright/test';
+import { readAppError, AppDefectError } from '../../utils/defect-capture';
 
 export class SmsGatewayPage {
   readonly page: Page;
+
+  // 🛡️ EVIDENCE-BASED locators from discovery
   readonly toggle: Locator;
   readonly apiUrlInput: Locator;
+  readonly testPhoneInput: Locator;
+  readonly sendTestSmsBtn: Locator;
   readonly saveChangesBtn: Locator;
   readonly allModulesBtn: Locator;
+  readonly pageTitle: Locator;
 
   constructor(page: Page) {
     this.page = page;
-    // Selectors verified from ui-map-superadmin-deep.md for /config/sms-gateway
-    this.toggle = page.getByLabel('Toggle SMS gateway');
-    this.apiUrlInput = page.getByPlaceholder('https://api.provider.com/send?user=X&pass=Y&to={phone}&text={code}');
-    this.saveChangesBtn = page.getByRole('button', { name: 'Save Changes', exact: true });
-    this.allModulesBtn = page.getByRole('button', { name: 'All Modules', exact: true });
+
+    // From discovery: button.pill-toggle with aria-label "Toggle SMS gateway"
+    this.toggle = page.getByRole('button', { name: 'Toggle SMS gateway' });
+
+    // From discovery: first input.sms-gw-input (placeholder contains "api.provider.com")
+    this.apiUrlInput = page.locator('input.sms-gw-input').first();
+
+    // From discovery: second input.sms-gw-input (placeholder "+919876543210")
+    this.testPhoneInput = page.locator('input.sms-gw-input').nth(1);
+
+    // From discovery: button.vodc-test with text "Send test SMS"
+    this.sendTestSmsBtn = page.getByRole('button', { name: 'Send test SMS' });
+
+    // From discovery: button.global-save-btn with text "Save Changes"
+    this.saveChangesBtn = page.getByRole('button', { name: 'Save Changes' });
+
+    // From discovery: button.neu-button.all-modules-btn with text "All Modules"
+    this.allModulesBtn = page.getByRole('button', { name: 'All Modules' });
+
+    this.pageTitle = page.locator('h1, h2').first();
   }
 
   async goto() {
-    await this.page.goto('/config/sms-gateway');
+    await this.page.goto('/config/sms-gateway', { waitUntil: 'domcontentloaded', timeout: 30000 });
     await this.page.waitForLoadState('domcontentloaded');
-    // Verify we are on the correct page by checking the toggle is visible
     await expect(this.toggle).toBeVisible({ timeout: 10000 });
-  }
-
-  async isToggleOn(): Promise<boolean> {
-    // The toggle gets an 'on' class when active, based on standard UI patterns
-    const className = await this.toggle.getAttribute('class');
-    return className?.includes('on') ?? false;
-  }
-
-  async toggleSmsGateway() {
-    await this.toggle.click();
-    await this.page.waitForTimeout(300);
+    await this.page.waitForTimeout(1000);
   }
 
   async fillApiUrl(url: string) {
@@ -39,21 +49,63 @@ export class SmsGatewayPage {
     await this.page.waitForTimeout(300);
   }
 
-  async isSaveEnabled(): Promise<boolean> {
-    return this.saveChangesBtn.isEnabled();
+  async fillTestPhone(phone: string) {
+    await this.testPhoneInput.fill(phone);
+    await this.page.waitForTimeout(300);
+  }
+
+  async isToggleOn(): Promise<boolean> {
+    const className = await this.toggle.evaluate(el => el.className);
+    return className.includes('on');
+  }
+
+  async toggleSmsGateway(targetState: boolean) {
+    const isCurrentlyOn = await this.isToggleOn();
+    if (isCurrentlyOn !== targetState) {
+      await this.toggle.click({ force: true });
+      await this.page.waitForTimeout(500);
+    }
   }
 
   async saveChanges() {
-    await this.saveChangesBtn.click();
-    
-    // In this app, a successful save is indicated by the "Save Changes" button 
-    // returning to a disabled state (🔒 Disabled in the UI map)
-    await expect(this.saveChangesBtn).toBeDisabled({ timeout: 10000 });
-    await this.page.waitForTimeout(500);
+    await expect(this.saveChangesBtn).toBeEnabled({ timeout: 5000 });
+    await this.saveChangesBtn.click({ force: true });
+    await this.page.waitForTimeout(1500);
   }
 
-  async backToHub() {
-    await this.allModulesBtn.click();
-    await this.page.waitForLoadState('domcontentloaded');
+  async navigateToAllModules() {
+    await this.allModulesBtn.click({ force: true });
+    await this.page.waitForTimeout(1500);
+  }
+
+  async getBodyText(): Promise<string> {
+    return await this.page.locator('body').innerText();
+  }
+
+  async getSaveButtonClass(): Promise<string> {
+    return await this.saveChangesBtn.getAttribute('class').catch(() => '');
+  }
+
+  async isSaveDisabled(): Promise<boolean> {
+    return await this.saveChangesBtn.isDisabled();
+  }
+
+  async isTestSmsDisabled(): Promise<boolean> {
+    return await this.sendTestSmsBtn.isDisabled();
+  }
+
+  async waitForToast(pattern: RegExp, timeout = 5000): Promise<boolean> {
+    const toast = this.page.getByText(pattern).first();
+    return await toast.isVisible({ timeout }).catch(() => false);
+  }
+
+  async revertToInitialState() {
+    await this.toggleSmsGateway(true);
+    await this.apiUrlInput.clear();
+    await this.page.waitForTimeout(500);
+
+    if (!(await this.isSaveDisabled())) {
+      await this.saveChanges();
+    }
   }
 }

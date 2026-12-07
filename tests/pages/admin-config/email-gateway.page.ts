@@ -1,40 +1,43 @@
 import { Page, Locator, expect } from '@playwright/test';
-import { AdminConfigBasePage } from './admin-config-base.page';
 
-export class EmailGatewayPage extends AdminConfigBasePage {
+export class EmailGatewayPage {
+  readonly page: Page;
+
   readonly toggle: Locator;
   readonly smtpServerInput: Locator;
   readonly portInput: Locator;
+  readonly usernameInput: Locator;
   readonly passwordInput: Locator;
-  readonly showPasswordBtn: Locator;
   readonly displayNameInput: Locator;
+  readonly testEmailInput: Locator;
+  readonly sendTestEmailBtn: Locator;
+  readonly saveChangesBtn: Locator;
+  readonly eyeBtn: Locator;
 
   constructor(page: Page) {
-    super(page);
-    this.toggle = page.getByLabel('Toggle email gateway');
-    this.smtpServerInput = page.getByPlaceholder('smtp.gmail.com');
-    this.portInput = page.getByPlaceholder('587');
-    this.passwordInput = page.getByPlaceholder('Leave blank to keep existing');
-    
-    // 🛡️ FIX: Target the specific class from the UI map, with aria-label as a fallback
-    this.showPasswordBtn = page.locator('button.email-gw-eye, button[aria-label*="Show password" i]');
-    
-    this.displayNameInput = page.getByPlaceholder('DWARF System');
+    this.page = page;
+
+    // 🛡️ EVIDENCE-BASED locators from discovery
+    this.toggle = page.getByRole('button', { name: 'Toggle email gateway' });
+    this.smtpServerInput = page.locator('input[placeholder="smtp.gmail.com"]');
+    this.portInput = page.locator('input[type="number"]').first();
+    this.usernameInput = page.locator('input.email-gw-input').nth(2);
+    // 🛡️ FIX: Use placeholder (stable) instead of type (changes on eye toggle)
+    this.passwordInput = page.locator('input[placeholder="Leave blank to keep existing"]');
+    this.displayNameInput = page.locator('input[placeholder="DWARF System"]');
+    this.testEmailInput = page.locator('input[type="email"]').first();
+    this.sendTestEmailBtn = page.getByRole('button', { name: 'Send test email' });
+    this.saveChangesBtn = page.getByRole('button', { name: 'Save Changes' });
+
+    // 🛡️ FIX: Use class-based locator (aria-label changes on toggle)
+    this.eyeBtn = page.locator('button.email-gw-eye').first();
   }
 
   async goto() {
-    await this.gotoSubModule('Email Gateway');
+    await this.page.goto('/config/email-gateway', { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await this.page.waitForLoadState('domcontentloaded');
     await expect(this.toggle).toBeVisible({ timeout: 10000 });
-  }
-
-  async isToggleOn(): Promise<boolean> {
-    const cls = await this.toggle.getAttribute('class');
-    return cls?.includes('on') ?? false;
-  }
-
-  async toggleEmailGateway() {
-    await this.toggle.click();
-    await this.page.waitForTimeout(300);
+    await this.page.waitForTimeout(1000);
   }
 
   async fillSmtpServer(server: string) {
@@ -47,9 +50,8 @@ export class EmailGatewayPage extends AdminConfigBasePage {
     await this.page.waitForTimeout(300);
   }
 
-  async fillPassword(password: string) {
-    await this.passwordInput.fill(password);
-    await this.passwordInput.press('Tab'); // Triggers change detection
+  async fillUsername(username: string) {
+    await this.usernameInput.fill(username);
     await this.page.waitForTimeout(300);
   }
 
@@ -58,18 +60,61 @@ export class EmailGatewayPage extends AdminConfigBasePage {
     await this.page.waitForTimeout(300);
   }
 
-  async clickShowPassword() {
-    // 🛡️ FIX: Explicitly focus the password field. Some UIs hide the eye icon on blur.
-    await this.passwordInput.focus();
-    await this.page.waitForTimeout(300);
-    
-    // Wait for the eye icon to become visible, then click
-    await this.showPasswordBtn.waitFor({ state: 'visible', timeout: 5000 });
-    await this.showPasswordBtn.click();
+  async fillTestEmail(email: string) {
+    await this.testEmailInput.fill(email);
     await this.page.waitForTimeout(300);
   }
 
-  async getPasswordFieldType(): Promise<string> {
-    return this.passwordInput.getAttribute('type');
+  async isToggleOn(): Promise<boolean> {
+    const className = await this.toggle.evaluate(el => el.className);
+    return className.includes('on');
+  }
+
+  async toggleEmailGateway(targetState: boolean) {
+    const isCurrentlyOn = await this.isToggleOn();
+    if (isCurrentlyOn !== targetState) {
+      await this.toggle.click({ force: true });
+      await this.page.waitForTimeout(500);
+    }
+  }
+
+  async saveChanges() {
+    await expect(this.saveChangesBtn).toBeEnabled({ timeout: 5000 });
+    await this.saveChangesBtn.click({ force: true });
+    await this.page.waitForTimeout(1500);
+  }
+
+  async getBodyText(): Promise<string> {
+    return await this.page.locator('body').innerText();
+  }
+
+  async getSaveButtonClass(): Promise<string> {
+    return await this.saveChangesBtn.getAttribute('class').catch(() => '');
+  }
+
+  async isSaveDisabled(): Promise<boolean> {
+    return await this.saveChangesBtn.isDisabled();
+  }
+
+  async isTestEmailDisabled(): Promise<boolean> {
+    return await this.sendTestEmailBtn.isDisabled();
+  }
+
+  async waitForToast(pattern: RegExp, timeout = 5000): Promise<boolean> {
+    const toast = this.page.getByText(pattern).first();
+    return await toast.isVisible({ timeout }).catch(() => false);
+  }
+
+  async revertToInitialState() {
+    await this.toggleEmailGateway(true);
+    await this.smtpServerInput.fill('DefaultStringValue');
+    await this.portInput.fill('80');
+    await this.usernameInput.fill('RDFYjolf');
+    await this.displayNameInput.fill('RDFYjolf');
+    await this.page.waitForTimeout(500);
+
+    if (!(await this.isSaveDisabled())) {
+      await this.saveChanges();
+    }
   }
 }
