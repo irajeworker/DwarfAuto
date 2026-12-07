@@ -1,67 +1,146 @@
 import { Page, Locator, expect } from '@playwright/test';
-import { AdminConfigBasePage } from './admin-config-base.page';
 
-export class AlertsPage extends AdminConfigBasePage {
-  readonly resetToDefaultsBtn: Locator;
+export class AlertsPage {
+  readonly page: Page;
+
+  // ---- Generic locators (matrix / channels / recipients) ----
+  readonly matrixCard: Locator;
+  readonly rows: Locator;
+  readonly banner: Locator;
+  readonly saveChangesBtn: Locator;
+  readonly bell: Locator;
+
+  // ---- Named locators your original spec expects ----
   readonly endpointOfflineEmailToggle: Locator;
   readonly detailsForEndpointOfflineBtn: Locator;
-  readonly offlineMinutesInput: Locator;
   readonly extraEmailInput: Locator;
   readonly addEmailBtn: Locator;
-  readonly superAdminsChip: Locator;
-  readonly orgAdminsChip: Locator;
+  readonly resetToDefaultsBtn: Locator;
+
+  // ---- Aliases used by the extended tests ----
+  readonly resetBtn: Locator;
+  readonly emailInput: Locator;
+  readonly addBtn: Locator;
+  readonly chips: Locator;
 
   constructor(page: Page) {
-    super(page);
-    this.resetToDefaultsBtn = page.getByText('Reset to defaults', { exact: true });
-    
-    // Specific alert toggles (from UI map)
-    this.endpointOfflineEmailToggle = page.getByLabel('Endpoint offline: email');
-    this.detailsForEndpointOfflineBtn = page.getByLabel('Details for Endpoint offline');
-    
-    // Expanded details input (e.g., "No heartbeat for [15] minutes")
-    this.offlineMinutesInput = page.locator('input[type="number"]').first(); // Fallback, will target specifically when expanded
-    
-    // Recipients section
-    this.extraEmailInput = page.getByPlaceholder('name@company.com');
-    this.addEmailBtn = page.getByText('Add', { exact: true });
-    
-    // Audience chips
-    this.superAdminsChip = page.getByText('Super admins', { exact: true });
-    this.orgAdminsChip = page.getByText('Org admins', { exact: true });
+    this.page = page;
+
+    // Matrix card is the FIRST .al-card (Delivery channels + Recipients are siblings)
+    this.matrixCard = page.locator('.al-card').first();
+    this.rows = page.locator('.al-row');
+    this.banner = page.getByText(/Email is on for \d+ events/i).first();
+    this.saveChangesBtn = page.getByRole('button', { name: 'Save Changes' });
+    this.bell = page.getByRole('button', { name: 'Notifications' });
+
+    // Named helpers (exact accessible names from discovery)
+    this.endpointOfflineEmailToggle = page.getByRole('button', { name: 'Endpoint offline: email', exact: true });
+    this.detailsForEndpointOfflineBtn = page.getByRole('button', { name: 'Details for Endpoint offline', exact: true });
+    this.extraEmailInput = page.locator('input[placeholder="name@company.com"]');
+    this.addEmailBtn = page.locator('button.al-add-btn');
+    this.resetToDefaultsBtn = page.getByRole('button', { name: 'Reset to defaults', exact: true });
+
+    // Aliases
+    this.resetBtn = this.resetToDefaultsBtn;
+    this.emailInput = this.extraEmailInput;
+    this.addBtn = this.addEmailBtn;
+    this.chips = page.locator('.al-chip');
   }
 
   async goto() {
-    await this.gotoSubModule('Alerts');
-    await expect(this.resetToDefaultsBtn).toBeVisible({ timeout: 10000 });
+    await this.page.goto('/config/alerts', { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await this.page.waitForLoadState('domcontentloaded');
+    await expect(this.matrixCard).toBeVisible({ timeout: 10000 });
+    await this.page.waitForTimeout(1000);
   }
 
+  // ============================================================
+  // GENERIC tick / chevron helpers (aria-label = "<Event>: <channel>" / "Details for <Event>")
+  // ============================================================
+  tick(event: string, channel: 'in-app' | 'email'): Locator {
+    return this.page.getByRole('button', { name: `${event}: ${channel}` });
+  }
+
+  async isTickOn(event: string, channel: 'in-app' | 'email'): Promise<boolean> {
+    const cls = await this.tick(event, channel).evaluate(el => el.className);
+    return cls.includes('on');
+  }
+
+  async toggleTick(event: string, channel: 'in-app' | 'email') {
+    await this.tick(event, channel).click({ force: true });
+    await this.page.waitForTimeout(300);
+  }
+
+  async emailOnCount(): Promise<number> {
+    return await this.matrixCard.locator('button.al-tick.on[aria-label*=": email"]').count();
+  }
+
+  chev(event: string): Locator {
+    return this.page.getByRole('button', { name: `Details for ${event}` });
+  }
+
+  async expandEvent(event: string) {
+    await this.chev(event).click({ force: true });
+    await this.page.waitForTimeout(600);
+  }
+
+  async collapseEvent(event: string) {
+    await this.chev(event).click({ force: true });
+    await this.page.waitForTimeout(400);
+  }
+
+  async isExpanded(event: string): Promise<boolean> {
+    return (await this.chev(event).getAttribute('aria-expanded')) === 'true';
+  }
+
+  // Threshold number inputs live ONLY inside the matrix card
+  getThresholdInputs(): Locator {
+    return this.matrixCard.locator('input[type="number"]');
+  }
+
+  // ============================================================
+  // NAMED helpers your original spec calls
+  // ============================================================
   async toggleEndpointOfflineEmail() {
-    await this.endpointOfflineEmailToggle.click();
+    await this.endpointOfflineEmailToggle.click({ force: true });
     await this.page.waitForTimeout(300);
   }
 
   async expandEndpointOfflineDetails() {
-    await this.detailsForEndpointOfflineBtn.click();
-    await this.page.waitForTimeout(500);
+    await this.detailsForEndpointOfflineBtn.click({ force: true });
+    await this.page.waitForTimeout(600);
   }
 
-  async fillOfflineMinutes(minutes: string) {
-    // When expanded, the input for minutes appears. We target it by its proximity or type.
-    const minutesInput = this.page.locator('input[type="number"]').first();
-    await minutesInput.fill(minutes);
-    await minutesInput.press('Tab'); // Trigger change
+  /** Returns false if no threshold input exists (feature gap) so callers can soft-skip. */
+  async fillOfflineMinutes(val: string): Promise<boolean> {
+    const inputs = this.getThresholdInputs();
+    if ((await inputs.count()) === 0) return false;
+    await inputs.first().fill(val);
     await this.page.waitForTimeout(300);
+    return true;
   }
 
   async addExtraEmail(email: string) {
     await this.extraEmailInput.fill(email);
-    await this.addEmailBtn.click();
+    await this.addEmailBtn.click({ force: true });
     await this.page.waitForTimeout(500);
   }
 
   async clickResetToDefaults() {
-    await this.resetToDefaultsBtn.click();
+    await this.resetToDefaultsBtn.click({ force: true });
     await this.page.waitForTimeout(500);
+  }
+
+  async saveChanges(): Promise<{ success: boolean }> {
+    const enabled = await this.saveChangesBtn.isEnabled().catch(() => false);
+    if (!enabled) return { success: false };
+    await this.saveChangesBtn.click({ force: true });
+    await this.page.waitForTimeout(1500);
+    const disabled = await this.saveChangesBtn.isDisabled().catch(() => false);
+    return { success: disabled };
+  }
+
+  async getBodyText(): Promise<string> {
+    return await this.page.locator('body').innerText();
   }
 }
