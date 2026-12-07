@@ -208,7 +208,7 @@ test.describe('User Validation Tests @superadmin', () => {
     await up.deleteUser(delUserId);
 
     // 🛡️ FIX: storageState: undefined strips inherited auth cookies
-    const context = await browser.newContext({ storageState: undefined });
+    const context = await browser.newContext({ storageState: undefined, ignoreHTTPSErrors: true });
     const loginPage = await context.newPage();
     try {
       await loginPage.goto('/', { waitUntil: 'domcontentloaded', timeout: 30000 });
@@ -368,7 +368,7 @@ test.describe('User Validation Tests @superadmin', () => {
     await up.deleteUser(delUserId);
 
     // 🛡️ FIX: storageState: undefined strips inherited auth cookies
-    const context = await browser.newContext({ storageState: undefined });
+    const context = await browser.newContext({ storageState: undefined, ignoreHTTPSErrors: true });
     const loginPage = await context.newPage();
     try {
       await loginPage.goto('/', { waitUntil: 'domcontentloaded', timeout: 30000 });
