@@ -101,8 +101,20 @@ test.describe('Endpoint Health @superadmin', () => {
     console.log('[EH-012] ✅ Last event column displays');
   });
 
-  test('TC-EH-013: Verify Endpoint Health accessible only to Super Admin (documented)', async () => {
-    console.log('[EH-013] ⚠️ Requires Org Admin login to verify access control. Documented.');
-    expect(true).toBe(true);
+  test('TC-EH-013: Verify Endpoint Health accessible only to Super Admin', async ({ browser }) => {
+    const orgAuthPath = '.auth/org-user.json';
+    const context = await browser.newContext({ storageState: orgAuthPath });
+    const page = await context.newPage();
+    const orgEh = new EndpointHealthPage(page);
+
+    await orgEh.goto();
+    const url = await page.url();
+
+    // Org Admin should be redirected away from /endpoint-health
+    expect(url).not.toContain('/endpoint-health');
+    console.log(`[EH-013] Org Admin redirected to: ${url}`);
+    console.log('[EH-013] ✅ Endpoint Health accessible only to Super Admin');
+
+    await context.close();
   });
 });
