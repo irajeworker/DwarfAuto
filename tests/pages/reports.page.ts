@@ -36,6 +36,15 @@ export class ReportsPage {
     await this.page.waitForTimeout(2000);
   }
 
+    // ✅ Switch to Table view so row-level data (usernames, actions, org names) is present
+  async switchToTable(): Promise<void> {
+    const btn = this.page.getByRole('button', { name: 'Table' });
+    if (await btn.isVisible({ timeout: 3000 }).catch(() => false)) {
+      await btn.click({ force: true });
+      await this.page.waitForTimeout(1500);
+    }
+  }
+
   async getBodyText(): Promise<string> {
     return await this.page.locator('body').innerText();
   }
