@@ -5,3 +5,22 @@ playwright-report/
 .auth/
 *.webm
 *.png
+
+# Test artifacts
+test-results/
+playwright-report/
+playwright-report.html
+
+# Auth tokens (SECURITY RISK!)
+.auth/
+
+# Node modules
+node_modules/
+
+# Generated deliverables (optional - keep if you want)
+# DWARF_Module_Test_Cases.xlsx
+# Test_Report_Summary.html
+
+# OS files
+.DS_Store
+Thumbs.db
