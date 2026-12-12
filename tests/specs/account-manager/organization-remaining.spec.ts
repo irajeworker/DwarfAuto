@@ -1,14 +1,14 @@
 import { test, expect } from '@playwright/test';
-import { AccountManagerPage } from '../../pages/account-manager.page';
+import { OrganizationsPage } from '../../pages/organizations.page';
 import { captureDefect } from '../../utils/defect-capture';
 
 const TZ = 'Pacific/Pago_Pago (UTC-11:00)';
 
 test.describe('Organization Remaining Tests @superadmin', () => {
-  let am: AccountManagerPage;
+  let am: OrganizationsPage;
 
   test.beforeEach(async ({ page }) => {
-    am = new AccountManagerPage(page);
+    am = new OrganizationsPage(page);
     await am.goto();
   });
 

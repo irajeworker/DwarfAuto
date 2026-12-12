@@ -1,14 +1,14 @@
 import { test, expect } from '@playwright/test';
-import { AccountManagerPage } from '../../pages/account-manager.page';
+import { OrganizationsPage } from '../../pages/organizations.page';
 import { captureDefect } from '../../utils/defect-capture';
 
 const TZ = 'Pacific/Pago_Pago (UTC-11:00)';
 
 test.describe('Organization Validation @superadmin', () => {
-  let am: AccountManagerPage;
+  let am: OrganizationsPage;
 
   test.beforeEach(async ({ page }) => {
-    am = new AccountManagerPage(page);
+    am = new OrganizationsPage(page);
     await am.goto();
   });
 
@@ -20,9 +20,9 @@ test.describe('Organization Validation @superadmin', () => {
   async function closeModal(page: any) {
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
-    const cancelBtn = page.getByRole('button', { name: /cancel/i }).first();
+    const cancelBtn = page.locator('.ofm-overlay, .cfm-overlay').getByRole('button', { name: /^(cancel|close)$/i }).first();
     if (await cancelBtn.isVisible().catch(() => false)) {
-      await cancelBtn.click();
+      await cancelBtn.click({ force: true });
       await page.waitForTimeout(300);
     }
   }
@@ -295,8 +295,8 @@ test.describe('Organization Validation @superadmin', () => {
       console.log('[ORG-009] Warning text present:', hasWarning);
       
       // Click Cancel to keep state clean for next tests
-      const cancelBtn = page.getByRole('button', { name: /cancel/i }).first();
-      await cancelBtn.click();
+      const cancelBtn = page.locator('.ofm-overlay, .cfm-overlay').getByRole('button', { name: /^(cancel|close)$/i }).first();
+      await cancelBtn.click({ force: true });
     } else {
       console.log('[ORG-009] ⚠️ Delete confirmation modal did not appear');
     }

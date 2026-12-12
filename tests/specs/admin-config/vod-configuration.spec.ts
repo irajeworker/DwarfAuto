@@ -99,13 +99,13 @@ test.describe('VOD Configuration @superadmin', () => {
   // TC-VOD-006: Verify per-user download exception row is operable
   // ============================================================
   test('TC-VOD-006: Verify per-user download exception row is operable', async () => {
-    await vod.searchUser('asss');
+    await vod.searchUser('dwarfsusr');
 
-    await expect(vod.rowSetBtn('asss')).toBeVisible({ timeout: 10000 });
-    await expect(vod.rowSaveBtn('asss')).toBeVisible();
+    await expect(vod.rowSetBtn('dwarfsusr')).toBeVisible({ timeout: 10000 });
+    await expect(vod.rowSaveBtn('dwarfsusr')).toBeVisible();
 
-    await vod.rowExceptionInput('asss').fill('10');
-    await vod.rowSaveBtn('asss').click();
+    await vod.rowExceptionInput('dwarfsusr').fill('10');
+    await vod.rowSaveBtn('dwarfsusr').click();
     await vod.page.waitForTimeout(800);
 
     await expect(vod.saveChangesBtn).toBeVisible();
@@ -195,10 +195,10 @@ test.describe('VOD Configuration @superadmin', () => {
   // ============================================================
   test('TC-VOD-010: Verify per-user credits override global', async () => {
     await vod.fillGlobalCredits('100');
-    await vod.searchUser('asss');
+    await vod.searchUser('dwarfsusr');
 
-    await vod.rowExceptionInput('asss').fill('10');
-    await vod.rowSaveBtn('asss').click();
+    await vod.rowExceptionInput('dwarfsusr').fill('10');
+    await vod.rowSaveBtn('dwarfsusr').click();
     await vod.page.waitForTimeout(800);
 
     await vod.saveChanges();

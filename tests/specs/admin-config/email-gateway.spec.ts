@@ -109,7 +109,7 @@ test.describe('Email Gateway @superadmin', () => {
     console.log('[EG-007] Eye button aria-label before:', ariaLabelBefore);
 
     // Check initial password field type (should be "password")
-    const typeBefore = await eg.passwordInput.evaluate(el => el.type);
+    const typeBefore = await eg.passwordInput.evaluate(el => (el as HTMLInputElement).type);
     console.log('[EG-007] Password field type before:', typeBefore);
     expect(typeBefore).toBe('password');
 
@@ -123,7 +123,7 @@ test.describe('Email Gateway @superadmin', () => {
     expect(ariaLabelAfter).toBe('Hide password');
 
     // Check password field type after (should be "text")
-    const typeAfter = await eg.passwordInput.evaluate(el => el.type);
+    const typeAfter = await eg.passwordInput.evaluate(el => (el as HTMLInputElement).type);
     console.log('[EG-007] Password field type after:', typeAfter);
     expect(typeAfter).toBe('text');
 
@@ -131,7 +131,7 @@ test.describe('Email Gateway @superadmin', () => {
     await eg.eyeBtn.click({ force: true });
     await eg.page.waitForTimeout(300);
 
-    const typeFinal = await eg.passwordInput.evaluate(el => el.type);
+    const typeFinal = await eg.passwordInput.evaluate(el => (el as HTMLInputElement).type);
     console.log('[EG-007] Password field type after re-hide:', typeFinal);
     expect(typeFinal).toBe('password');
 

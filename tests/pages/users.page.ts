@@ -15,7 +15,45 @@ export class UsersPage {
   }
 
   async goto() {
+    // 🛡️ Re-login if previous test logged out
+    const isOnLogin = await this.page.locator('input[placeholder="Enter your ID"]').first()
+      .isVisible({ timeout: 2000 }).catch(() => false);
+
+    if (isOnLogin) {
+      console.log('[UsersPage] Detected logout - re-logging in');
+      await this.page.locator('input[placeholder="Enter your ID"]').first().fill('dwarfsusr');
+      await this.page.locator('input[placeholder="Enter your password"]').first().fill('pass@12323');
+      const domainTrigger = this.page.locator('text=wdfdsfs.ff').first();
+      if (await domainTrigger.isVisible({ timeout: 2000 }).catch(() => false)) {
+        await domainTrigger.click();
+        await this.page.waitForTimeout(500);
+        const opt = this.page.locator('[role="option"], [role="menuitem"], li, [class*="option"]')
+          .filter({ hasText: 'dwarf.local' }).first();
+        if (await opt.isVisible({ timeout: 2000 }).catch(() => false)) await opt.click();
+      }
+      await this.page.locator('button:has-text("Get Started")').first().click();
+      await this.page.waitForURL(u => !u.pathname.includes('/login'), { timeout: 15000 });
+      await this.page.waitForTimeout(2000);
+    }
+
+    // Navigate to Account Manager and click Users tab
     await this.page.goto('/accounts', { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await this.page.waitForTimeout(2000);
+
+    // Click Users tab if not already active
+    const bodyText = await this.page.locator('body').innerText();
+    if (!bodyText.includes('Search users')) {
+      console.log('[UsersPage] Clicking Users tab');
+      await this.page.getByRole('link', { name: /Account Manager/i }).first().click({ force: true });
+      await this.page.waitForTimeout(1000);
+      // Look for Users section/tab
+      const usersTab = this.page.getByText('Users').first();
+      if (await usersTab.isVisible({ timeout: 3000 }).catch(() => false)) {
+        await usersTab.click({ force: true });
+        await this.page.waitForTimeout(1000);
+      }
+    }
+
     await expect(this.userSearch).toBeVisible({ timeout: 10000 });
   }
 

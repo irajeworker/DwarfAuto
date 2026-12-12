@@ -33,7 +33,7 @@ async function deleteVisible(page: any, searchBox: any, prefix: string) {
 
 (async () => {
   const browser = await chromium.launch();
-  const page = await browser.newPage({ storageState: 'playwright/.auth/superadmin.json' });
+  const page = await browser.newPage({ storageState: '.auth/user.json' });
   page.setDefaultTimeout(6000);
   const baseUrl = process.env.BASE_URL || 'http://192.168.1.27';
   await page.goto(`${baseUrl}/accounts`, { timeout: 30000 });

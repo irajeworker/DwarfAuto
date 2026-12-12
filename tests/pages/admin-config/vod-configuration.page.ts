@@ -73,6 +73,27 @@ export class VodConfigurationPage {
   }
 
   async goto() {
+    // 🛡️ Re-login if previous test logged out
+    const isOnLogin = await this.page.locator('input[placeholder="Enter your ID"]').first()
+      .isVisible({ timeout: 2000 }).catch(() => false);
+
+    if (isOnLogin) {
+      console.log('[PageObject] Detected logout - re-logging in');
+      await this.page.locator('input[placeholder="Enter your ID"]').first().fill('dwarfsusr');
+      await this.page.locator('input[placeholder="Enter your password"]').first().fill('pass@12323');
+      const domainTrigger = this.page.locator('text=wdfdsfs.ff').first();
+      if (await domainTrigger.isVisible({ timeout: 2000 }).catch(() => false)) {
+        await domainTrigger.click();
+        await this.page.waitForTimeout(500);
+        const opt = this.page.locator('[role="option"], [role="menuitem"], li, [class*="option"]')
+          .filter({ hasText: 'dwarf.local' }).first();
+        if (await opt.isVisible({ timeout: 2000 }).catch(() => false)) await opt.click();
+      }
+      await this.page.locator('button:has-text("Get Started")').first().click();
+      await this.page.waitForURL(u => !u.pathname.includes('/login'), { timeout: 15000 });
+      await this.page.waitForTimeout(2000);
+    }
+
     await this.page.goto('/config/vod-config', { waitUntil: 'domcontentloaded', timeout: 30000 });
     await this.page.waitForLoadState('domcontentloaded');
     await expect(this.saveChangesBtn).toBeVisible({ timeout: 10000 });

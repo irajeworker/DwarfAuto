@@ -36,6 +36,35 @@ export class ReportsPage {
     await this.page.waitForTimeout(2000);
   }
 
+    async setFromDate(isoDate: string): Promise<void> {
+    await this.fromDateInput.fill(isoDate);
+    await this.page.waitForTimeout(1500);
+  }
+
+  async search(text: string): Promise<void> {
+    await this.searchInput.fill(text);
+    await this.page.waitForTimeout(1000);
+  }
+
+  async clickChart(): Promise<void> {
+    await this.chartBtn.click({ force: true });
+    await this.page.waitForTimeout(1500);
+  }
+
+  async clickTable(): Promise<void> {
+    await this.tableBtn.click({ force: true });
+    await this.page.waitForTimeout(1500);
+  }
+
+  // True when a large chart SVG (main report chart) is rendered
+  async isChartVisible(): Promise<boolean> {
+    const { sizes } = await this.getChartSvgDetails();
+    return sizes.some(s => {
+      const [w, h] = s.split('x').map(Number);
+      return w >= 500 && h >= 150;
+    });
+  }
+
     // ✅ Switch to Table view so row-level data (usernames, actions, org names) is present
   async switchToTable(): Promise<void> {
     const btn = this.page.getByRole('button', { name: 'Table' });

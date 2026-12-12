@@ -48,16 +48,38 @@ export class AccountManagerPage {
   }
 
   async goto() {
-    // ✅ FIX: Click sidebar link instead of direct URL (which redirects to Dashboard)
-    await this.page.goto('/', { waitUntil: 'networkidle', timeout: 30000 });
+    // 🛡️ Re-login if previous test logged out
+    const isOnLogin = await this.page.locator('input[placeholder="Enter your ID"]').first()
+      .isVisible({ timeout: 2000 }).catch(() => false);
+
+    if (isOnLogin) {
+      console.log('[AccountManagerPage] Detected logout - re-logging in');
+      await this.page.locator('input[placeholder="Enter your ID"]').first().fill('dwarfsusr');
+      await this.page.locator('input[placeholder="Enter your password"]').first().fill('pass@12323');
+      const domainTrigger = this.page.locator('text=wdfdsfs.ff').first();
+      if (await domainTrigger.isVisible({ timeout: 2000 }).catch(() => false)) {
+        await domainTrigger.click();
+        await this.page.waitForTimeout(500);
+        const opt = this.page.locator('[role="option"], [role="menuitem"], li, [class*="option"]')
+          .filter({ hasText: 'dwarf.local' }).first();
+        if (await opt.isVisible({ timeout: 2000 }).catch(() => false)) await opt.click();
+      }
+      await this.page.locator('button:has-text("Get Started")').first().click();
+      await this.page.waitForURL(u => !u.pathname.includes('/login'), { timeout: 15000 });
+      await this.page.waitForTimeout(2000);
+    }
+
+    // Navigate directly to Account Manager page
+    await this.page.goto('/accounts', { waitUntil: 'domcontentloaded', timeout: 30000 });
     await this.page.waitForTimeout(2000);
 
-    const amLink = this.page.getByRole('link', { name: /Account Manager/i }).first();
-    await amLink.click();
-    await this.page.waitForTimeout(2000);
-
-    // Verify we're on Account Manager page
-    await expect(this.pageTitle).toBeVisible({ timeout: 5000 });
+    // If still on dashboard (sidebar link didn't work), click it
+    const bodyText = await this.page.locator('body').innerText();
+    if (bodyText.includes('Sign-ins') && !bodyText.includes('Search organizations')) {
+      console.log('[AccountManagerPage] Still on dashboard - clicking sidebar link');
+      await this.page.getByRole('link', { name: /Account Manager/i }).first().click({ force: true });
+      await this.page.waitForTimeout(2000);
+    }
   }
 
   async getBodyText(): Promise<string> {

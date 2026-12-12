@@ -1,16 +1,16 @@
 import { test, expect } from '@playwright/test';
-import { AccountManagerPage } from '../../pages/account-manager.page';
+import { OrganizationsPage } from '../../pages/organizations.page';
 import { captureDefect } from '../../utils/defect-capture';
 
 const TZ = 'Pacific/Pago_Pago (UTC-11:00)';
 
 test.describe('Organization CRUD @superadmin', () => {
-  let am: AccountManagerPage;
+  let am: OrganizationsPage;
   const testOrgName   = `AutoTestOrg-${Date.now()}`;
   const deleteOrgName = `ToDelete-${Date.now()}`;
 
   test.beforeEach(async ({ page }) => {
-    am = new AccountManagerPage(page);
+    am = new OrganizationsPage(page);
     await am.goto();
   });
 
@@ -46,10 +46,10 @@ test.describe('Organization CRUD @superadmin', () => {
   });
 
   test.afterAll(async ({ browser }) => {
-    const page = await browser.newPage({ storageState: 'playwright/.auth/superadmin.json' });
+    const page = await browser.newPage({ storageState: '.auth/user.json' });
     page.setDefaultTimeout(5000);
     try {
-      const cleanup = new AccountManagerPage(page);
+      const cleanup = new OrganizationsPage(page);
       await cleanup.goto();
       for (const prefix of ['AutoTestOrg', 'ToDelete']) {
         await cleanup.searchOrganizations(prefix);

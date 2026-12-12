@@ -34,7 +34,7 @@ test.describe('Users CRUD @superadmin', () => {
   });
 
   test.afterAll(async ({ browser }) => {
-    const page = await browser.newPage({ storageState: 'playwright/.auth/superadmin.json' });
+    const page = await browser.newPage({ storageState: '.auth/user.json' });
     page.setDefaultTimeout(5000);
     try {
       const cleanup = new UsersPage(page);
